@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearch } from '@tanstack/react-router'
+import { useForm } from '@tanstack/react-form'
 import { useState } from 'react'
 import {
   api,
@@ -9,7 +10,15 @@ import {
   type Role,
   type User,
 } from '../../services/client.ts'
-import { EmptyState, ErrorState, Loading, PageHeader, Pagination } from '../../components/index.tsx'
+import {
+  EmptyState,
+  ErrorState,
+  FieldError,
+  firstFieldError,
+  Loading,
+  PageHeader,
+  Pagination,
+} from '../../components/index.tsx'
 import { UserForm } from '../../components/users/UserForm.tsx'
 
 const roleText: Record<Role, string> = { admin: '管理员', agent: '处理人员', user: '普通用户' }
@@ -19,21 +28,20 @@ const usersPageStyles = String.raw`
 `
 
 export const UsersPage = () => {
-  const [params, setParams] = useSearchParams()
+  const navigate = useNavigate({ from: '/users' })
+  const search = useSearch({ from: '/users' })
   const [createOpen, setCreateOpen] = useState(false)
   const [editing, setEditing] = useState<User | null>(null)
   const [resetting, setResetting] = useState<User | null>(null)
-  const [resetPassword, setResetPassword] = useState('')
   const [notice, setNotice] = useState('')
   const queryClient = useQueryClient()
-  const query = Object.fromEntries(params.entries())
-  const page = Math.max(1, Number(query.page || 1))
+  const page = search.page ?? 1
   const qs = queryString({
     page,
     pageSize: 20,
-    role: query.role,
-    status: query.status,
-    keyword: query.keyword,
+    role: search.role,
+    status: search.status,
+    keyword: search.keyword,
   })
   const users = useQuery({
     queryKey: ['users', qs],
@@ -43,11 +51,10 @@ export const UsersPage = () => {
     },
   })
   const setFilter = (key: string, value: string) => {
-    const next = new URLSearchParams(params)
-    if (value) next.set(key, value)
-    else next.delete(key)
-    next.set('page', '1')
-    setParams(next)
+    navigate({
+      to: '.',
+      search: (prev) => ({ ...prev, [key]: value || undefined, page: undefined }),
+    })
   }
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['users'] })
   const createMutation = useMutation({
@@ -69,12 +76,20 @@ export const UsersPage = () => {
     },
     onError: (error) => setNotice(error instanceof Error ? error.message : '更新失败。'),
   })
+  const resetForm = useForm({
+    defaultValues: { password: '' },
+    onSubmit: ({ value }) => {
+      if (!resetting) return
+      if (!window.confirm(`确认重置 ${resetting.username} 的密码？`)) return
+      resetMutation.mutate({ id: resetting.id, password: value.password })
+    },
+  })
   const resetMutation = useMutation({
     mutationFn: ({ id, password }: { id: string; password: string }) =>
       api.post(`/api/users/${encodeURIComponent(id)}/reset-password`, { password }),
     onSuccess: () => {
       setResetting(null)
-      setResetPassword('')
+      resetForm.reset()
       setNotice('密码已重置。')
     },
     onError: (error) => setNotice(error instanceof Error ? error.message : '重置密码失败。'),
@@ -156,29 +171,40 @@ export const UsersPage = () => {
             className="panel compact-form"
             onSubmit={(event) => {
               event.preventDefault()
-              if (resetPassword.length < 8 || resetPassword.length > 128)
-                return setNotice('新密码长度须为 8–128 位。')
-              if (!window.confirm(`确认重置 ${resetting.username} 的密码？`)) return
-              resetMutation.mutate({ id: resetting.id, password: resetPassword })
+              void resetForm.handleSubmit()
             }}
           >
-            <label>
-              新密码
-              <input
-                type="password"
-                autoComplete="new-password"
-                maxLength={128}
-                value={resetPassword}
-                onChange={(event) => setResetPassword(event.target.value)}
-                required
-              />
-            </label>
+            <resetForm.Field
+              name="password"
+              validators={{
+                onSubmit: ({ value }) =>
+                  value.length >= 8 && value.length <= 128
+                    ? undefined
+                    : '新密码长度须为 8–128 位。',
+              }}
+            >
+              {(field) => (
+                <label>
+                  新密码
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    maxLength={128}
+                    value={field.state.value}
+                    onChange={(event) => field.handleChange(event.target.value)}
+                    onBlur={field.handleBlur}
+                    required
+                  />
+                  <FieldError>{firstFieldError(field.state.meta.errors)}</FieldError>
+                </label>
+              )}
+            </resetForm.Field>
             <div className="form-actions">
               <button
                 className="button button-secondary"
                 onClick={() => {
                   setResetting(null)
-                  setResetPassword('')
+                  resetForm.reset()
                 }}
                 type="button"
               >
@@ -201,14 +227,14 @@ export const UsersPage = () => {
             关键词
             <input
               placeholder="用户名或显示名称"
-              value={query.keyword || ''}
+              value={search.keyword ?? ''}
               onChange={(event) => setFilter('keyword', event.target.value)}
             />
           </label>
           <label>
             角色
             <select
-              value={query.role || ''}
+              value={search.role ?? ''}
               onChange={(event) => setFilter('role', event.target.value)}
             >
               <option value="">全部角色</option>
@@ -222,7 +248,7 @@ export const UsersPage = () => {
           <label>
             状态
             <select
-              value={query.status || ''}
+              value={search.status ?? ''}
               onChange={(event) => setFilter('status', event.target.value)}
             >
               <option value="">全部状态</option>
@@ -295,7 +321,7 @@ export const UsersPage = () => {
                           className="text-button"
                           onClick={() => {
                             setResetting(user)
-                            setResetPassword('')
+                            resetForm.reset()
                             setNotice('')
                           }}
                           type="button"
@@ -314,7 +340,9 @@ export const UsersPage = () => {
           <Pagination
             meta={users.data.meta}
             page={page}
-            onPageChange={(nextPage) => setFilter('page', String(nextPage))}
+            onPageChange={(nextPage) =>
+              navigate({ to: '.', search: (prev) => ({ ...prev, page: nextPage }) })
+            }
           />
         )}
       </section>

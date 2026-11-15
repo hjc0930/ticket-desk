@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 import { api, queryString, type Category, type PageMeta } from '../../services/client.ts'
 import { useAuth } from '../../hooks/useAuth.tsx'
@@ -9,14 +9,19 @@ import { CategoryForm } from '../../components/categories/CategoryForm.tsx'
 const categoriesPageStyles = String.raw`.description-cell { max-width:400px; overflow:hidden; text-overflow:ellipsis; }`
 
 export const CategoriesPage = () => {
-  const [params, setParams] = useSearchParams()
+  const navigate = useNavigate({ from: '/categories' })
+  const search = useSearch({ from: '/categories' })
   const { session } = useAuth()
   const [editor, setEditor] = useState<'create' | Category | null>(null)
   const [notice, setNotice] = useState('')
   const queryClient = useQueryClient()
-  const query = Object.fromEntries(params.entries())
-  const page = Math.max(1, Number(query.page || 1))
-  const qs = queryString({ page, pageSize: 20, enabled: query.enabled, keyword: query.keyword })
+  const page = search.page ?? 1
+  const qs = queryString({
+    page,
+    pageSize: 20,
+    enabled: search.enabled,
+    keyword: search.keyword,
+  })
   const categories = useQuery({
     queryKey: ['categories', qs],
     queryFn: async () => {
@@ -25,11 +30,10 @@ export const CategoriesPage = () => {
     },
   })
   const setFilter = (key: string, value: string) => {
-    const next = new URLSearchParams(params)
-    if (value) next.set(key, value)
-    else next.delete(key)
-    next.set('page', '1')
-    setParams(next)
+    navigate({
+      to: '.',
+      search: (prev) => ({ ...prev, [key]: value || undefined, page: undefined }),
+    })
   }
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['categories'] })
   const mutation = useMutation({
@@ -107,14 +111,14 @@ export const CategoriesPage = () => {
             关键词
             <input
               placeholder="搜索分类名称或描述"
-              value={query.keyword || ''}
+              value={search.keyword ?? ''}
               onChange={(event) => setFilter('keyword', event.target.value)}
             />
           </label>
           <label>
             状态
             <select
-              value={query.enabled || ''}
+              value={search.enabled ?? ''}
               onChange={(event) => setFilter('enabled', event.target.value)}
             >
               <option value="">全部状态</option>
@@ -186,7 +190,9 @@ export const CategoriesPage = () => {
           <Pagination
             meta={categories.data.meta}
             page={page}
-            onPageChange={(nextPage) => setFilter('page', String(nextPage))}
+            onPageChange={(nextPage) =>
+              navigate({ to: '.', search: (prev) => ({ ...prev, page: nextPage }) })
+            }
           />
         )}
       </section>

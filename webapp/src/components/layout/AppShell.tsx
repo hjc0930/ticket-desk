@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
+import type { ReactNode } from 'react'
 import { useAuth } from '../../hooks/useAuth.tsx'
 import { displayName } from '../../services/client.ts'
 
@@ -168,16 +169,15 @@ const layoutStyles = String.raw`
 
 const roleLabels = { admin: '管理员', agent: '处理人员', user: '普通用户' } as const
 
-export const AppShell = () => {
+export const AppShell = ({ children }: { children: ReactNode }) => {
   const { session, logout } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
   if (!session) return null
 
-  const active = ({ isActive }: { isActive: boolean }) => `nav-link${isActive ? ' active' : ''}`
   const handleLogout = async () => {
     await logout().catch(() => undefined)
-    navigate('/login', { replace: true, state: { from: location.pathname } })
+    navigate({ to: '/login', search: { from: pathname }, replace: true })
   }
 
   return (
@@ -192,16 +192,16 @@ export const AppShell = () => {
         </Link>
         <div className="nav-caption">工作区</div>
         <nav aria-label="主导航" className="main-nav">
-          <NavLink className={active} to="/tickets">
+          <Link className="nav-link" to="/tickets" activeProps={{ className: 'active' }}>
             <span className="nav-symbol">▤</span>工单
-          </NavLink>
-          <NavLink className={active} to="/categories">
+          </Link>
+          <Link className="nav-link" to="/categories" activeProps={{ className: 'active' }}>
             <span className="nav-symbol">◇</span>工单分类
-          </NavLink>
+          </Link>
           {session.user.role === 'admin' && (
-            <NavLink className={active} to="/users">
+            <Link className="nav-link" to="/users" activeProps={{ className: 'active' }}>
               <span className="nav-symbol">♙</span>用户管理
-            </NavLink>
+            </Link>
           )}
         </nav>
         <div className="sidebar-bottom">
@@ -223,9 +223,7 @@ export const AppShell = () => {
           </button>
         </div>
       </aside>
-      <main className="main-area">
-        <Outlet />
-      </main>
+      <main className="main-area">{children}</main>
     </div>
   )
 }

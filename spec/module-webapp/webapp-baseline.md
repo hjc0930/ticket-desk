@@ -12,7 +12,8 @@ Create a separately scoped React web application in `webapp/` as a pnpm workspac
 
 - React 19 with TypeScript.
 - Vite for development and production builds.
-- React Router for client-side routing.
+- TanStack Router for client-side routing (code-based route tree in `src/App.tsx`; see `spec/0006-webapp-tanstack-migration.md`).
+- TanStack Form for form state and field validation.
 - TanStack Query for server-state fetching and caching.
 - Tailwind CSS v4 through its Vite plugin.
 - pnpm for dependency management, consistent with the backend repository.
@@ -27,7 +28,7 @@ Create a separately scoped React web application in `webapp/` as a pnpm workspac
 
 ## Source organization
 
-- `src/main.tsx` owns application startup and global providers; `src/App.tsx` defines client-side routes.
+- `src/main.tsx` owns application startup and global providers; `src/App.tsx` defines the code-based client-side route tree, search-param validation, and guards.
 - `src/services/` contains the API client, request types, and session request handling.
 - `src/views/`, `src/components/`, and `src/hooks/` contain route pages, reusable components, and React hooks respectively.
 - `index.html` loads `/src/main.tsx` as the application entry point.

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useLocation } from 'react-router'
+import { Link, useParams } from '@tanstack/react-router'
+import { useForm } from '@tanstack/react-form'
 import { useState } from 'react'
 import {
   api,
@@ -15,6 +16,8 @@ import {
 import { useAuth } from '../../hooks/useAuth.tsx'
 import {
   ErrorState,
+  FieldError,
+  firstFieldError,
   Loading,
   PageHeader,
   PriorityBadge,
@@ -63,14 +66,10 @@ const ticketDetailPageStyles = String.raw`
 `
 
 export const TicketDetailPage = () => {
-  const location = useLocation()
-  const ticketId = decodeURIComponent(location.pathname.split('/').at(-1) || '')
+  const { id: ticketId } = useParams({ from: '/tickets/$id' })
   const { session } = useAuth()
   const queryClient = useQueryClient()
-  const [commentBody, setCommentBody] = useState('')
-  const [commentKind, setCommentKind] = useState<'public' | 'internal'>('public')
   const [actionError, setActionError] = useState('')
-  const [handlerId, setHandlerId] = useState('')
   const ticket = useQuery({
     queryKey: ['ticket', ticketId],
     queryFn: async () =>
@@ -101,18 +100,20 @@ export const TicketDetailPage = () => {
       queryClient.invalidateQueries({ queryKey: ['comments', ticketId] }),
     ])
   }
-  const commentMutation = useMutation({
-    mutationFn: () => {
-      if (!commentBody.trim()) throw new Error('评论内容不能为空。')
-      if (commentBody.length > 5000) throw new Error('评论最多 5000 个字符。')
-      return api.post<Comment>(`/api/tickets/${encodeURIComponent(ticketId)}/comments`, {
-        body: commentBody,
-        ...(session?.user.role !== 'user' ? { kind: commentKind } : {}),
-      })
+  const commentForm = useForm({
+    defaultValues: { body: '', kind: 'public' as 'public' | 'internal' },
+    onSubmit: ({ value }) => {
+      commentMutation.mutate(value)
     },
+  })
+  const commentMutation = useMutation({
+    mutationFn: ({ body, kind }: { body: string; kind: 'public' | 'internal' }) =>
+      api.post<Comment>(`/api/tickets/${encodeURIComponent(ticketId)}/comments`, {
+        body,
+        ...(session?.user.role !== 'user' ? { kind } : {}),
+      }),
     onSuccess: async () => {
-      setCommentBody('')
-      setCommentKind('public')
+      commentForm.reset()
       setActionError('')
       await invalidateTicket()
     },
@@ -126,13 +127,17 @@ export const TicketDetailPage = () => {
     onError: (reason) =>
       setActionError(reason instanceof Error ? reason.message : '状态更新失败。'),
   })
-  const assignMutation = useMutation({
-    mutationFn: () => {
-      if (!handlerId) throw new Error('请选择处理人。')
-      return api.post<Ticket>(`/api/tickets/${encodeURIComponent(ticketId)}/assign`, { handlerId })
+  const assignForm = useForm({
+    defaultValues: { handlerId: '' },
+    onSubmit: ({ value }) => {
+      assignMutation.mutate(value)
     },
+  })
+  const assignMutation = useMutation({
+    mutationFn: ({ handlerId }: { handlerId: string }) =>
+      api.post<Ticket>(`/api/tickets/${encodeURIComponent(ticketId)}/assign`, { handlerId }),
     onSuccess: async () => {
-      setHandlerId('')
+      assignForm.reset()
       setActionError('')
       await invalidateTicket()
     },
@@ -220,42 +225,64 @@ export const TicketDetailPage = () => {
               onSubmit={(event) => {
                 event.preventDefault()
                 setActionError('')
-                commentMutation.mutate()
+                void commentForm.handleSubmit()
               }}
             >
               <label htmlFor="comment-body">添加评论</label>
-              <textarea
-                id="comment-body"
-                rows={4}
-                maxLength={5000}
-                placeholder="写下补充信息或处理进展…"
-                value={commentBody}
-                onChange={(event) => setCommentBody(event.target.value)}
-              />
-              <div className="comment-form-bottom">
-                <span className="field-hint">{commentBody.length} / 5000</span>
-                <div className="comment-actions">
-                  {role !== 'user' && (
-                    <select
-                      aria-label="评论类型"
-                      value={commentKind}
-                      onChange={(event) =>
-                        setCommentKind(event.target.value as 'public' | 'internal')
-                      }
-                    >
-                      <option value="public">公开回复</option>
-                      <option value="internal">内部备注</option>
-                    </select>
-                  )}
-                  <button
-                    className="button button-primary"
-                    disabled={commentMutation.isPending || !commentBody.trim()}
-                    type="submit"
-                  >
-                    {commentMutation.isPending ? '发送中…' : '发送评论'}
-                  </button>
-                </div>
-              </div>
+              <commentForm.Field
+                name="body"
+                validators={{
+                  onSubmit: ({ value }) =>
+                    !value.trim() || value.length > 5000
+                      ? '评论内容不能为空，最多 5000 个字符。'
+                      : undefined,
+                }}
+              >
+                {(field) => (
+                  <>
+                    <textarea
+                      id="comment-body"
+                      rows={4}
+                      maxLength={5000}
+                      placeholder="写下补充信息或处理进展…"
+                      value={field.state.value}
+                      onChange={(event) => field.handleChange(event.target.value)}
+                      onBlur={field.handleBlur}
+                    />
+                    <FieldError>{firstFieldError(field.state.meta.errors)}</FieldError>
+                    <div className="comment-form-bottom">
+                      <span className="field-hint">{field.state.value.length} / 5000</span>
+                      <div className="comment-actions">
+                        {role !== 'user' && (
+                          <commentForm.Field name="kind">
+                            {(kindField) => (
+                              <select
+                                aria-label="评论类型"
+                                value={kindField.state.value}
+                                onChange={(event) =>
+                                  kindField.handleChange(
+                                    event.target.value as 'public' | 'internal',
+                                  )
+                                }
+                              >
+                                <option value="public">公开回复</option>
+                                <option value="internal">内部备注</option>
+                              </select>
+                            )}
+                          </commentForm.Field>
+                        )}
+                        <button
+                          className="button button-primary"
+                          disabled={commentMutation.isPending || !field.state.value.trim()}
+                          type="submit"
+                        >
+                          {commentMutation.isPending ? '发送中…' : '发送评论'}
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </commentForm.Field>
             </form>
           </section>
         </div>
@@ -325,26 +352,37 @@ export const TicketDetailPage = () => {
                   onSubmit={(event) => {
                     event.preventDefault()
                     setActionError('')
-                    assignMutation.mutate()
+                    void assignForm.handleSubmit()
                   }}
                 >
-                  <label>
-                    分配处理人
-                    <select
-                      required
-                      value={handlerId}
-                      onChange={(event) => setHandlerId(event.target.value)}
-                    >
-                      <option value="">请选择处理人</option>
-                      {(users.data ?? [])
-                        .filter((user) => user.status === 'active' && user.role !== 'user')
-                        .map((user) => (
-                          <option key={user.id} value={user.id}>
-                            {displayName(user)} · {roleText[user.role]}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
+                  <assignForm.Field
+                    name="handlerId"
+                    validators={{
+                      onSubmit: ({ value }) => (value ? undefined : '请选择处理人。'),
+                    }}
+                  >
+                    {(field) => (
+                      <label>
+                        分配处理人
+                        <select
+                          required
+                          value={field.state.value}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          onBlur={field.handleBlur}
+                        >
+                          <option value="">请选择处理人</option>
+                          {(users.data ?? [])
+                            .filter((user) => user.status === 'active' && user.role !== 'user')
+                            .map((user) => (
+                              <option key={user.id} value={user.id}>
+                                {displayName(user)} · {roleText[user.role]}
+                              </option>
+                            ))}
+                        </select>
+                        <FieldError>{firstFieldError(field.state.meta.errors)}</FieldError>
+                      </label>
+                    )}
+                  </assignForm.Field>
                   <button
                     className="button button-primary button-wide"
                     disabled={assignMutation.isPending || users.isPending}

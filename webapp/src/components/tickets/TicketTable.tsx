@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link } from '@tanstack/react-router'
 import {
   displayName,
   formatDate,
@@ -46,7 +46,7 @@ export const TicketTable = ({
           {tickets.map((ticket) => (
             <tr key={ticket.id}>
               <td>
-                <Link className="ticket-link" to={`/tickets/${ticket.id}`}>
+                <Link className="ticket-link" to="/tickets/$id" params={{ id: ticket.id }}>
                   <strong>{ticket.title}</strong>
                   <small>#{ticket.id.slice(0, 8)}</small>
                 </Link>

@@ -9,3 +9,9 @@ export const FieldError = ({ children }: { children?: ReactNode }) =>
       {children}
     </span>
   ) : null
+
+// TanStack Form field errors are typed as unknown; render the first string message.
+export const firstFieldError = (errors: unknown[]) => {
+  const first = errors[0]
+  return typeof first === 'string' ? first : undefined
+}
