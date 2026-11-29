@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Link } from '@tanstack/react-router'
 import { useAuth } from '../../hooks/useAuth.tsx'
 
 const notFoundStyles = String.raw`
@@ -25,16 +25,21 @@ const notFoundStyles = String.raw`
 
 export const NotFound = () => {
   const { session } = useAuth()
-  const home = session ? '/tickets' : '/login'
   return (
     <main className="not-found">
       <style>{notFoundStyles}</style>
       <div className="eyebrow">404 · 页面不存在</div>
       <h1>找不到这个页面</h1>
       <p className="muted">链接可能已失效，或者地址输入有误。</p>
-      <Link className="button button-primary" to={home}>
-        返回{session ? '工单' : '登录'}
-      </Link>
+      {session ? (
+        <Link className="button button-primary" to="/tickets">
+          返回工单
+        </Link>
+      ) : (
+        <Link className="button button-primary" to="/login">
+          返回登录
+        </Link>
+      )}
     </main>
   )
 }

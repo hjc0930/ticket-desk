@@ -9,10 +9,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tanstack/react-form": "1.33.5",
     "@tanstack/react-query": "5.104.1",
+    "@tanstack/react-router": "1.170.46",
     "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "react-router": "8.4.0"
+    "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.3",

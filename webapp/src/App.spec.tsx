@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import App from './App.tsx'
+import { createAppRouter } from './App.tsx'
 
 vi.mock('./hooks/useAuth.tsx', () => ({
   useAuth: () => ({
@@ -10,14 +10,30 @@ vi.mock('./hooks/useAuth.tsx', () => ({
   }),
 }))
 
-const renderRoute = (path: string) => {
+const testSession = {
+  accessToken: 'test-access-token',
+  refreshToken: 'test-refresh-token',
+  expiresIn: 900,
+  user: {
+    id: 'test-user',
+    username: 'test-user',
+    displayName: null,
+    role: 'user' as const,
+    status: 'active' as const,
+  },
+}
+
+const renderRoute = async (path: string) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const router = createAppRouter({
+    context: { session: testSession },
+    history: createMemoryHistory({ initialEntries: [path] }),
+  })
   try {
+    await router.load()
     return renderToStaticMarkup(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[path]}>
-          <App />
-        </MemoryRouter>
+        <RouterProvider router={router} />
       </QueryClientProvider>,
     )
   } finally {
@@ -26,8 +42,8 @@ const renderRoute = (path: string) => {
 }
 
 describe('ticket page hierarchy', () => {
-  it('keeps the ticket list and creation entry on the parent page', () => {
-    const html = renderRoute('/tickets')
+  it('keeps the ticket list and creation entry on the parent page', async () => {
+    const html = await renderRoute('/tickets')
 
     expect(html).toContain('<h1>工单</h1>')
     expect(html).toContain('筛选工单')
@@ -36,17 +52,17 @@ describe('ticket page hierarchy', () => {
     expect(html).not.toContain('<h1>新建工单</h1>')
   })
 
-  it('renders the creation child page with parent navigation and no list', () => {
-    const html = renderRoute('/tickets/new')
+  it('renders the creation child page with parent navigation and no list', async () => {
+    const html = await renderRoute('/tickets/new')
 
     expect(html).toContain('<h1>新建工单</h1>')
     expect(html).toMatch(
       /<nav aria-label="面包屑"[^>]*>.*href="\/tickets".*工单.*aria-current="page">新建工单<\/span><\/nav>/,
     )
-    expect(html).toMatch(/<a class="button button-secondary" href="\/tickets"[^>]*>← 返回工单<\/a>/)
     expect(html).toMatch(
-      /<a[^>]*aria-current="page"[^>]*class="nav-link active"[^>]*href="\/tickets"/,
+      /<a class="button button-secondary[^"]*" href="\/tickets"[^>]*>← 返回工单<\/a>/,
     )
+    expect(html).toMatch(/<a class="nav-link active" href="\/tickets"[^>]*aria-current="page"/)
     expect(html).not.toContain('筛选工单')
     expect(html).not.toContain('<h1>工单</h1>')
   })

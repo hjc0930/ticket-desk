@@ -1,6 +1,6 @@
 # Ticket Desk 工单工作台
 
-基于 React 的客户端单页应用，为 Ticket Desk 工单系统提供登录、工单、评论、分类和管理员用户管理界面。技术栈为 React、TypeScript、Vite、React Router、TanStack Query 和 Tailwind CSS，不使用服务端渲染，也不增加独立前端后端。
+基于 React 的客户端单页应用，为 Ticket Desk 工单系统提供登录、工单、评论、分类和管理员用户管理界面。技术栈为 React、TypeScript、Vite、TanStack Router、TanStack Form、TanStack Query 和 Tailwind CSS，不使用服务端渲染，也不增加独立前端后端。
 
 ## 环境要求
 
@@ -33,7 +33,7 @@ pnpm --filter ticket-desk-webapp preview
 
 ## 源码目录
 
-- `src/main.tsx` 与 `src/App.tsx`：应用入口、路由和全局 provider。
+- `src/main.tsx` 与 `src/App.tsx`：应用入口、代码式路由树（含守卫与搜索参数校验）和全局 provider。
 - `src/views/`：按业务域组织的路由页面；工单、用户、分类页面各自拆分。
 - `src/components/`：跨页面共享组件和业务组件，按 `common/`、`layout/`、`tickets/`、`users/`、`categories/` 分类。
 - `src/hooks/`：React hooks 与认证状态 Provider。

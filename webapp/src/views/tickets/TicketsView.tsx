@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import {
   api,
   displayName,
@@ -50,22 +50,23 @@ const getAllUsers = async () => {
 }
 
 export const TicketsPage = () => {
-  const [params, setParams] = useSearchParams()
+  const navigate = useNavigate({ from: '/tickets' })
+  const search = useSearch({ from: '/tickets' })
   const { session } = useAuth()
-  const query = Object.fromEntries(params.entries())
-  const page = Math.max(1, Number(query.page || 1))
-  const pageSize = Math.min(100, Math.max(1, Number(query.pageSize || 20)))
-  const filters = {
-    status: query.status,
-    priority: query.priority,
-    categoryId: query.categoryId,
-    requesterId: query.requesterId,
-    handlerId: query.handlerId,
-    keyword: query.keyword,
-    createdFrom: query.createdFrom,
-    createdTo: query.createdTo,
-  }
-  const apiQuery = queryString({ page, pageSize, ...filters })
+  const page = search.page ?? 1
+  const pageSize = search.pageSize ?? 20
+  const apiQuery = queryString({
+    page,
+    pageSize,
+    status: search.status,
+    priority: search.priority,
+    categoryId: search.categoryId,
+    requesterId: search.requesterId,
+    handlerId: search.handlerId,
+    keyword: search.keyword,
+    createdFrom: search.createdFrom,
+    createdTo: search.createdTo,
+  })
   const tickets = useQuery({
     queryKey: ['tickets', apiQuery],
     queryFn: async () => {
@@ -80,13 +81,12 @@ export const TicketsPage = () => {
     enabled: session?.user.role === 'admin',
   })
   const setFilter = (name: string, value: string) => {
-    const next = new URLSearchParams(params)
-    if (value) next.set(name, value)
-    else next.delete(name)
-    next.set('page', '1')
-    setParams(next)
+    navigate({
+      to: '.',
+      search: (prev) => ({ ...prev, [name]: value || undefined, page: undefined }),
+    })
   }
-  const reset = () => setParams(new URLSearchParams())
+  const reset = () => navigate({ to: '.', search: {} })
 
   return (
     <div className="page-container">
@@ -115,14 +115,14 @@ export const TicketsPage = () => {
             关键词
             <input
               placeholder="搜索标题或描述"
-              value={query.keyword || ''}
+              value={search.keyword ?? ''}
               onChange={(event) => setFilter('keyword', event.target.value)}
             />
           </label>
           <label>
             状态
             <select
-              value={query.status || ''}
+              value={search.status ?? ''}
               onChange={(event) => setFilter('status', event.target.value)}
             >
               <option value="">全部状态</option>
@@ -136,7 +136,7 @@ export const TicketsPage = () => {
           <label>
             优先级
             <select
-              value={query.priority || ''}
+              value={search.priority ?? ''}
               onChange={(event) => setFilter('priority', event.target.value)}
             >
               <option value="">全部优先级</option>
@@ -150,7 +150,7 @@ export const TicketsPage = () => {
           <label>
             工单分类
             <select
-              value={query.categoryId || ''}
+              value={search.categoryId ?? ''}
               onChange={(event) => setFilter('categoryId', event.target.value)}
             >
               <option value="">全部分类</option>
@@ -166,7 +166,7 @@ export const TicketsPage = () => {
               <label>
                 提交人
                 <select
-                  value={query.requesterId || ''}
+                  value={search.requesterId ?? ''}
                   onChange={(event) => setFilter('requesterId', event.target.value)}
                 >
                   <option value="">全部提交人</option>
@@ -180,7 +180,7 @@ export const TicketsPage = () => {
               <label>
                 处理人
                 <select
-                  value={query.handlerId || ''}
+                  value={search.handlerId ?? ''}
                   onChange={(event) => setFilter('handlerId', event.target.value)}
                 >
                   <option value="">全部处理人</option>
@@ -200,7 +200,7 @@ export const TicketsPage = () => {
               <label>
                 提交人 ID
                 <input
-                  value={query.requesterId || ''}
+                  value={search.requesterId ?? ''}
                   onChange={(event) => setFilter('requesterId', event.target.value)}
                   placeholder="按提交人 UUID 筛选"
                 />
@@ -208,7 +208,7 @@ export const TicketsPage = () => {
               <label>
                 处理人 ID
                 <input
-                  value={query.handlerId || ''}
+                  value={search.handlerId ?? ''}
                   onChange={(event) => setFilter('handlerId', event.target.value)}
                   placeholder="按处理人 UUID 筛选"
                 />
@@ -217,12 +217,12 @@ export const TicketsPage = () => {
           )}
           <DateInput
             label="创建时间起"
-            value={query.createdFrom || ''}
+            value={search.createdFrom ?? ''}
             onChange={(value) => setFilter('createdFrom', value ? `${value}T00:00:00.000Z` : '')}
           />
           <DateInput
             label="创建时间止"
-            value={query.createdTo?.slice(0, 10) || ''}
+            value={search.createdTo?.slice(0, 10) ?? ''}
             onChange={(value) => setFilter('createdTo', value ? `${value}T23:59:59.999Z` : '')}
           />
         </div>
@@ -253,7 +253,9 @@ export const TicketsPage = () => {
           <Pagination
             meta={tickets.data.meta}
             page={page}
-            onPageChange={(nextPage) => setFilter('page', String(nextPage))}
+            onPageChange={(nextPage) =>
+              navigate({ to: '.', search: (prev) => ({ ...prev, page: nextPage }) })
+            }
           />
         )}
       </section>

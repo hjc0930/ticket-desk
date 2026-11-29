@@ -1,7 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
-import { Link, useLocation, useNavigate } from 'react-router'
-import { useState, type FormEvent } from 'react'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
+import { useForm } from '@tanstack/react-form'
+import { useState } from 'react'
 import { useAuth } from '../hooks/useAuth.tsx'
+import { FieldError, firstFieldError } from '../components/index.tsx'
 
 const loginStyles = String.raw`
 .brand { display:flex; align-items:center; gap:11px; padding:0 10px; font-size:14px; font-weight:750; letter-spacing:-.02em; }.brand small { display:block; margin-top:3px; color:#98a39e; font-size:11px; font-weight:500; letter-spacing:.02em; }.brand-mark { display:grid; width:35px; height:35px; place-items:center; border-radius:11px; background:var(--green); color:#fff; font-family:Georgia,serif; font-size:21px; font-weight:700; }
@@ -106,38 +108,35 @@ const loginStyles = String.raw`
 
 `
 
-const validateLogin = (username: string, password: string) => {
-  if (!/^[a-z0-9_-]{3,32}$/.test(username))
-    return '用户名须为 3–32 位小写字母、数字、下划线或连字符。'
-  if (password.length < 1 || password.length > 128) return '请输入密码，最多 128 位。'
-  return ''
-}
+const validateUsername = (username: string) =>
+  /^[a-z0-9_-]{3,32}$/.test(username)
+    ? undefined
+    : '用户名须为 3–32 位小写字母、数字、下划线或连字符。'
+
+const validatePassword = (password: string) =>
+  password.length >= 1 && password.length <= 128 ? undefined : '请输入密码，最多 128 位。'
 
 export const LoginPage = () => {
   const { login } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
+  const search = useSearch({ from: '/login' })
   const [error, setError] = useState('')
   const mutation = useMutation({
-    mutationFn: () => {
-      const invalid = validateLogin(username, password)
-      if (invalid) throw new Error(invalid)
-      return login(username, password)
-    },
+    mutationFn: ({ username, password }: { username: string; password: string }) =>
+      login(username, password),
     onSuccess: () => {
-      const from = (location.state as { from?: string } | null)?.from
-      navigate(from?.startsWith('/') && from !== '/login' ? from : '/tickets', { replace: true })
+      navigate({ href: search.from ?? '/tickets', replace: true })
     },
     onError: (reason) =>
       setError(reason instanceof Error ? reason.message : '登录失败，请稍后重试。'),
   })
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    setError('')
-    mutation.mutate()
-  }
+  const form = useForm({
+    defaultValues: { username: '', password: '' },
+    onSubmit: ({ value }) => {
+      setError('')
+      mutation.mutate(value)
+    },
+  })
 
   return (
     <main className="login-layout">
@@ -165,29 +164,53 @@ export const LoginPage = () => {
           <div className="eyebrow">欢迎回来</div>
           <h2>登录工作台</h2>
           <p className="muted">使用管理员分配的账户继续工作。</p>
-          <form className="form-stack login-form" onSubmit={submit}>
-            <label>
-              用户名
-              <input
-                autoComplete="username"
-                autoFocus
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                maxLength={32}
-                required
-              />
-            </label>
-            <label>
-              密码
-              <input
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                maxLength={128}
-                required
-              />
-            </label>
+          <form
+            className="form-stack login-form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              void form.handleSubmit()
+            }}
+          >
+            <form.Field
+              name="username"
+              validators={{ onSubmit: ({ value }) => validateUsername(value) }}
+            >
+              {(field) => (
+                <label>
+                  用户名
+                  <input
+                    autoComplete="username"
+                    autoFocus
+                    value={field.state.value}
+                    onChange={(event) => field.handleChange(event.target.value)}
+                    onBlur={field.handleBlur}
+                    maxLength={32}
+                    required
+                  />
+                  <FieldError>{firstFieldError(field.state.meta.errors)}</FieldError>
+                </label>
+              )}
+            </form.Field>
+            <form.Field
+              name="password"
+              validators={{ onSubmit: ({ value }) => validatePassword(value) }}
+            >
+              {(field) => (
+                <label>
+                  密码
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    value={field.state.value}
+                    onChange={(event) => field.handleChange(event.target.value)}
+                    onBlur={field.handleBlur}
+                    maxLength={128}
+                    required
+                  />
+                  <FieldError>{firstFieldError(field.state.meta.errors)}</FieldError>
+                </label>
+              )}
+            </form.Field>
             {error && (
               <div className="inline-alert" role="alert">
                 {error}

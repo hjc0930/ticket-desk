@@ -18,11 +18,20 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-export const AuthProvider = ({ children }: { children: ReactNode }) => {
+export const AuthProvider = ({
+  children,
+  onSessionChange,
+}: {
+  children: ReactNode
+  onSessionChange?: () => void
+}) => {
   const [session, setCurrent] = useState<TokenSession | null>(() => getSession())
   const queryClient = useQueryClient()
 
   useEffect(() => subscribeSession(setCurrent), [])
+  useEffect(() => {
+    onSessionChange?.()
+  }, [session, onSessionChange])
 
   const value = useMemo<AuthContextValue>(
     () => ({

@@ -1,6 +1,6 @@
 export { ErrorState } from './common/ErrorState.tsx'
 export { EmptyState } from './common/EmptyState.tsx'
-export { FieldError } from './common/FieldError.tsx'
+export { FieldError, firstFieldError } from './common/FieldError.tsx'
 export { Loading } from './common/Loading.tsx'
 export { PageHeader } from './common/PageHeader.tsx'
 export { Pagination } from './common/Pagination.tsx'
